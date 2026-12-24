@@ -1,0 +1,4 @@
+ffmpeg-core.js and ffmpeg-core.bin are @ffmpeg/core 0.12.10 (ffmpeg.wasm), a build of FFmpeg for web browsers, unmodified.
+ffmpeg-core.bin is ffmpeg-core.wasm compressed with gzip.
+Licence: GNU General Public License, version 2 or later: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+Source code: https://github.com/ffmpegwasm/ffmpeg.wasm and https://ffmpeg.org

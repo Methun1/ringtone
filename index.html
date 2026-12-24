@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ringtones</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ringtones">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --bg: #f4f5f9; --card: #fff; --text: #181b26; --muted: #6c7285; --line: #e5e7ef; --chip: #eceef5; --accent: #3a4fd0; --soft: #e6e9fb; --bad: #c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #11131a; --card: #1b1e28; --text: #eff1f7; --muted: #979db0; --line: #2a2e3b; --chip: #272b38; --accent: #8593ff; --soft: #252b4d; --bad: #ff8577; } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; } [hidden] { display: none !important; }
+  body { margin: 0 auto; max-width: 600px; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 30px); }
+  button, select { font: inherit; color: inherit; } button { border: 0; cursor: pointer; } button:disabled { opacity: .45; }
+  .top { display: flex; justify-content: space-between; align-items: center; } h1 { font-size: 27px; margin: 0; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .card { background: var(--card); border-radius: 18px; padding: 14px 16px; margin-top: 12px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--chip); border-radius: 13px; padding: 4px; gap: 3px; }
+  .seg button { background: none; border-radius: 10px; padding: 10px 4px; font-weight: 600; font-size: 14.5px; color: var(--muted); } .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; } .row .seg { flex: none; min-width: 170px; }
+  .btn { display: block; width: 100%; min-height: 52px; border-radius: 15px; font-weight: 700; background: var(--chip); padding: 12px; margin-top: 10px; } .btn.main { background: var(--accent); color: #fff; } @media (prefers-color-scheme: dark) { .btn.main { color: #11131a; } }
+  .pill { background: var(--chip); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; }
+  .song { border-top: 1px solid var(--line); padding: 11px 0; } .song:first-child { border-top: 0; }
+  .song .h { display: flex; gap: 10px; align-items: center; } .song .n { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .song .st { font-size: 13px; color: var(--muted); white-space: nowrap; } .song .st.bad { color: var(--bad); white-space: normal; max-width: 45%; text-align: right; }
+  .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 9px; }
+  .part { display: flex; background: var(--chip); border-radius: 12px; overflow: hidden; } .part button { background: none; padding: 9px 10px; min-height: 44px; } .part .play { flex: 1; text-align: left; font-weight: 600; font-size: 14px; } .part.on { background: var(--soft); } .part .sv { color: var(--accent); font-weight: 700; font-size: 13.5px; border-left: 1px solid var(--bg); }
+  .bar { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; margin-top: 10px; } .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .toast { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 10px); max-width: 560px; margin: auto; background: var(--text); color: var(--bg); padding: 12px 14px; border-radius: 12px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; } .toast.show { opacity: 1; }
+  ol { margin: 6px 0; padding-left: 20px; } details summary { font-weight: 700; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="top"><h1>Ringtones</h1><button class="pill" id="clear" hidden>Clear</button></div>
+<div class="card">
+  <div class="seg" id="mode"><button data-v="both">Convert + split</button><button data-v="convert">Convert</button><button data-v="split">Split</button></div>
+  <p class="small muted" id="modeTxt" style="margin:10px 2px 4px"></p>
+  <div class="row" id="lenRow"><b>Part length</b><div class="seg" id="len"><button data-v="15">15 s</button><button data-v="20">20 s</button><button data-v="30">30 s</button></div></div>
+  <div class="row"><span><b>File type</b><br><span class="small muted" id="extTxt"></span></span><div class="seg" id="ext"><button data-v="m4r">M4R</button><button data-v="m4a">M4A</button></div></div>
+  <button class="btn main" id="pick"></button><input type="file" id="file" multiple hidden>
+  <p class="small muted" id="drop" style="text-align:center;margin:8px 0 0" hidden>or drag files onto this page</p>
+</div>
+<div class="card" id="work" hidden>
+  <div class="top"><b id="wT"></b><button class="pill" id="stop">Stop</button></div><div class="bar"><i id="wB"></i></div>
+</div>
+<button class="btn main" id="zip" hidden></button><p class="small muted" id="zipTxt" style="text-align:center;margin:8px 0 0" hidden></p>
+<div class="card" id="list" hidden></div>
+<details class="card"><summary>Set one as your ringtone</summary>
+  <p class="small"><b>iPhone, iOS 26 or later</b></p>
+  <ol class="small"><li>Choose <b>M4A</b> above, make the parts, and tap <b>Save</b> on one → <b>Save to Files</b>.</li><li>Open it in Files → Share → <b>Use as Ringtone</b>. It has to be under 30 seconds.</li></ol>
+  <p class="small"><b>Older iPhones, with a computer</b></p>
+  <ol class="small"><li>Choose <b>M4R</b> and save the files on the computer.</li><li>Connect the iPhone with a cable and drag them into its Tones or device page in Apple Devices, iTunes or Finder.</li></ol></details>
+<p class="small muted" style="text-align:center">Your songs stay on this device. Nothing is uploaded.<br>Version 1 · uses <a href="LICENSE-ffmpeg.txt" style="color:inherit">FFmpeg</a></p>
+<audio id="au"></audio><div class="toast" id="toast"></div>
+<script>
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let S = { mode: 'both', len: 30, ext: 'm4r' }; try { Object.assign(S, JSON.parse(localStorage.getItem('rt-set') || '{}')); } catch (e) {}
+let tt; function toast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('show'), 3200); }
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function settings() {
+  for (const k of ['mode', 'len', 'ext']) $(k).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(S[k])));
+  $('lenRow').hidden = S.mode === 'convert';
+  $('modeTxt').textContent = { both: 'Turns each song into iPhone sound files and cuts it into parts.', convert: 'Turns each whole song into one file, without cutting it.', split: 'Cuts M4R or M4A files into parts without losing quality.' }[S.mode];
+  $('extTxt').textContent = S.ext === 'm4r' ? 'For a computer and cable' : 'For “Use as Ringtone” on iPhone';
+  $('pick').textContent = S.mode === 'split' ? 'Choose M4R files' : 'Choose MP3 files';
+  $('file').accept = 'audio/*,.mp3,.m4r,.m4a,.wav,.flac,.ogg,.aac,.opus';
+  try { localStorage.setItem('rt-set', JSON.stringify(S)); } catch (e) {}
+}
+for (const k of ['mode', 'len', 'ext']) $(k).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; if (busy && k !== 'ext') return toast('Wait until this batch is done'); S[k] = k === 'len' ? Number(b.dataset.v) : b.dataset.v; settings(); if (k === 'ext') draw(); };
+
+/* ---- songs ---- */
+let since = 0, sinceMB = 0, songs = [], nextId = 1, busy = false, W = null, wait = null;
+function worker() { if (W) return W; W = new Worker('worker.js'); W.onmessage = e => wait && wait(e.data); W.onerror = e => wait && wait({ error: 'The converter stopped: ' + (e.message || 'reload the page') }); return W; }
+const ask = (job, on) => new Promise(ok => { const id = job.id; wait = d => { if (d.id !== undefined && d.id !== id) return; on && on(d); if (d.done || d.error || d.warm) { wait = null; ok(d); } }; worker().postMessage(job); });
+function add(files) {
+  const l = [...files].filter(f => /^audio\//.test(f.type) || /\.(mp3|m4r|m4a|mp4|wav|flac|ogg|oga|opus|aac|wma|aiff?)$/i.test(f.name)); if (!l.length) return files.length && toast('No sound files found');
+  l.forEach(f => { const m = f.name.match(/^(.*?)(?:\.([a-z0-9]+))?$/i); songs.push({ id: nextId++, file: f, name: m[1] || 'song', ext: (m[2] || 'mp3').toLowerCase(), st: 'wait', parts: [], split: S.mode === 'convert' ? 0 : S.len }); });
+  draw(); go();
+}
+async function go() {
+  if (busy) return; busy = true; let first = true, lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  for (let s; busy && (s = songs.find(x => x.st === 'wait'));) {
+    if (W && (since >= 15 || sinceMB > 120)) { W.terminate(); W = null; since = sinceMB = 0; }      // a new converter now and then gives its memory back
+    since++; sinceMB += s.file.size / 1e6;
+    s.st = 'run'; if (first && !go.loaded) { s.msg = 'Loading the converter…'; } first = false; draw(s); progress();
+    const r = await ask({ id: s.id, file: s.file, ext: s.ext, title: s.name, split: s.split }, d => {
+      go.loaded = true;
+      if (d.info) { s.total = d.info.parts; s.len = d.info.len; s.msg = ''; }
+      if (d.buf) s.parts.push({ n: d.part, dur: d.dur, blob: new Blob([d.buf], { type: 'audio/mp4' }), crc: crc32(new Uint8Array(d.buf)) });
+      if (d.info || d.buf) { draw(s); progress(); }
+    });
+    if (s.st !== 'run') continue;                                       // stopped or cleared meanwhile
+    s.st = r.error ? 'bad' : 'ok'; s.msg = r.error || ''; s.file = null; draw(s); progress();
+  }
+  busy = false; if (lock) lock.release().catch(() => {}); progress(); draw();
+}
+function progress() {
+  const left = songs.filter(s => s.st === 'wait' || s.st === 'run').length, n = songs.length, part = songs.filter(s => s.st === 'run').reduce((a, s) => a + (s.total ? s.parts.length / s.total : 0), 0);
+  $('work').hidden = !busy || !left; $('wT').textContent = `Song ${Math.min(n, n - left + 1)} of ${n}`; $('wB').style.width = (n ? (n - left + part) / n * 100 : 0) + '%';
+  $('clear').hidden = !n;
+}
+$('stop').onclick = () => { if (W) W.terminate(); W = null; go.loaded = false; songs.forEach(s => { if (s.st === 'wait' || s.st === 'run') { s.st = 'bad'; s.msg = 'Stopped'; } }); const w = wait; wait = null; busy = false; w && w({ error: 'Stopped' }); progress(); draw(); };
+$('clear').onclick = () => { if (busy) return toast('Tap Stop first'); stopPlay(); songs = []; draw(); progress(); };
+
+/* ---- list ---- */
+const partName = (s, p) => clean(s.name) + (p.n ? '_part' + p.n : '') + '.' + S.ext, clean = n => n.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '').trim().slice(0, 90) || 'song';
+function songHtml(s) {
+  const st = s.st === 'wait' ? 'Waiting' : s.st === 'run' ? s.msg || (s.total ? `${s.parts.length} of ${s.total}` : 'Reading…') : s.st === 'bad' ? s.msg : (s.split ? s.parts.length + (s.parts.length === 1 ? ' part' : ' parts') : 'Done') + ' · ' + mmss(s.len);
+  return `<div class="h"><span class="n">${esc(s.name)}</span><span class="st ${s.st === 'bad' ? 'bad' : ''}">${esc(st)}</span></div>` + (s.parts.length ? '<div class="parts">' + s.parts.map((p, i) => `<div class="part" data-p="${s.id}-${i}"><button class="play" data-play="${s.id}-${i}" aria-label="Play">▶ ${p.n ? mmss((p.n - 1) * s.split) : 'Whole song'}</button><button class="sv" data-save="${s.id}-${i}">Save</button></div>`).join('') + '</div>' : '');
+}
+function draw(one) {
+  $('list').hidden = !songs.length;
+  const el = one && $('list').querySelector(`[data-s="${one.id}"]`);
+  if (el) el.innerHTML = songHtml(one); else $('list').innerHTML = songs.map(s => `<div class="song" data-s="${s.id}">${songHtml(s)}</div>`).join('');
+  mark(); const n = songs.reduce((a, s) => a + s.parts.length, 0);
+  $('zip').hidden = $('zipTxt').hidden = busy || n < 2; $('zip').textContent = `Save all ${n.toLocaleString('en')} files (ZIP)`; $('zipTxt').textContent = songs.some(s => s.split && s.parts.length > 1) ? 'Inside: a folder for each part number, like “part 1”.' : '';
+}
+let playing = ''; const au = $('au'); let auUrl = '';
+const get = k => { const [a, b] = k.split('-').map(Number), s = songs.find(x => x.id === a); return s && s.parts[b] && { s, p: s.parts[b] }; };
+function mark() { document.querySelectorAll('.part').forEach(e => { const on = e.dataset.p === playing; e.classList.toggle('on', on); const b = e.firstElementChild; b.textContent = (on ? '❚❚ ' : '▶ ') + b.textContent.slice(b.textContent.indexOf(' ') + 1); }); }
+function stopPlay() { au.pause(); playing = ''; mark(); } au.onended = stopPlay;
+$('list').onclick = e => {
+  const a = e.target.closest('[data-play]'), b = e.target.closest('[data-save]');
+  if (a) { const k = a.dataset.play; if (playing === k) return stopPlay(); const g = get(k); if (auUrl) URL.revokeObjectURL(auUrl); au.src = auUrl = URL.createObjectURL(g.p.blob); playing = k; mark(); au.play().catch(() => { stopPlay(); toast('Could not play this part'); }); }
+  if (b) { const g = get(b.dataset.save); save(new File([g.p.blob], partName(g.s, g.p), { type: S.ext === 'm4a' ? 'audio/mp4' : 'audio/x-m4r' })); }
+};
+
+/* ---- saving ---- */
+function download(f) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 120000); }
+async function save(f) {
+  if (PHONE && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  download(f); toast('Saved to Downloads');
+}
+$('zip').onclick = () => {
+  const names = new Set(), all = []; const many = songs.some(s => s.split && s.parts.length > 1);
+  songs.forEach(s => s.parts.forEach(p => { const b = partName(s, p), dir = many && p.n ? 'part ' + p.n + '/' : ''; let n = dir + b; for (let i = 2; names.has(n.toLowerCase()); i++) n = dir + b.replace(/(\.\w+)$/, ` (${i})$1`); names.add(n.toLowerCase()); all.push({ name: n, blob: p.blob, size: p.blob.size, crc: p.crc }); }));
+  all.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })); save(new File([zipBlob(all)], 'ringtones_' + S.ext + '.zip', { type: 'application/zip' }));
+};
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipBlob(files) {      // plain ZIP without compression: sound files do not get smaller anyway
+  const out = [], dir = []; let at = 0; const n = new Date(), time = n.getHours() << 11 | n.getMinutes() << 5 | n.getSeconds() >> 1, date = (n.getFullYear() - 1980) << 9 | (n.getMonth() + 1) << 5 | n.getDate();
+  const head = (c, f, name) => { const b = new Uint8Array((c ? 46 : 30) + name.length), v = new DataView(b.buffer); let o = 0; const w = x => { v.setUint16(o, x, true); o += 2; }, d = x => { v.setUint32(o, x, true); o += 4; };
+    d(c ? 0x02014b50 : 0x04034b50); if (c) w(20); w(20); w(0x800); w(0); w(time); w(date); d(f.crc); d(f.size); d(f.size); w(name.length); w(0); if (c) { w(0); w(0); w(0); d(0); d(at); } b.set(name, o); return b; };
+  for (const f of files) { const name = new TextEncoder().encode(f.name); dir.push(head(1, f, name)); const h = head(0, f, name); out.push(h, f.blob); at += h.length + f.size; }
+  const size = dir.reduce((a, b) => a + b.length, 0), e = new Uint8Array(22), v = new DataView(e.buffer); v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true);
+  return new Blob([...out, ...dir, e], { type: 'application/zip' });
+}
+$('pick').onclick = () => $('file').click(); $('file').onchange = () => { add($('file').files); $('file').value = ''; };
+$('drop').hidden = PHONE; addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) add(e.dataTransfer.files); });
+addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+settings();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
