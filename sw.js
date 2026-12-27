@@ -1,5 +1,5 @@
 // The page is refreshed when online; the converter (10 MB) is kept, so the app also works offline.
-const CACHE = 'ringtone-v1', FILES = ['./', 'index.html', 'worker.js', 'ffmpeg-core.js', 'ffmpeg-core.bin', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'LICENSE-ffmpeg.txt'];
+const CACHE = 'ringtone-v2', FILES = ['./', 'index.html', 'worker.js', 'ffmpeg-core.js', 'ffmpeg-core.bin', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'LICENSE-ffmpeg.txt'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ringtone-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

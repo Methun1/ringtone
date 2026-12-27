@@ -4,4 +4,4 @@
 2. Settings > Pages > Deploy from a branch > main, / (root) > Save.
 3. Open https://methun1.github.io/ringtone/ in Safari > Share > Add to Home Screen. It also works in a laptop browser.
 
-When you change a file later, raise `ringtone-v1` in sw.js.
+When you change a file later, raise the number in `ringtone-v2` in sw.js.

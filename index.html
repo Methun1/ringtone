@@ -28,6 +28,7 @@
   .btn { display: block; width: 100%; min-height: 52px; border-radius: 15px; font-weight: 700; background: var(--chip); padding: 12px; margin-top: 10px; } .btn.main { background: var(--accent); color: #fff; } @media (prefers-color-scheme: dark) { .btn.main { color: #11131a; } }
   .pill { background: var(--chip); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; }
   .song { border-top: 1px solid var(--line); padding: 11px 0; } .song:first-child { border-top: 0; }
+  .song .h.tap { cursor: pointer; } .song .h.tap .st::after { content: ' ▾'; } .song.open .h.tap .st::after { content: ' ▴'; }
   .song .h { display: flex; gap: 10px; align-items: center; } .song .n { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .song .st { font-size: 13px; color: var(--muted); white-space: nowrap; } .song .st.bad { color: var(--bad); white-space: normal; max-width: 45%; text-align: right; }
   .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 9px; }
   .part { display: flex; background: var(--chip); border-radius: 12px; overflow: hidden; } .part button { background: none; padding: 9px 10px; min-height: 44px; } .part .play { flex: 1; text-align: left; font-weight: 600; font-size: 14px; } .part.on { background: var(--soft); } .part .sv { color: var(--accent); font-weight: 700; font-size: 13.5px; border-left: 1px solid var(--bg); }
@@ -43,20 +44,20 @@
   <p class="small muted" id="modeTxt" style="margin:10px 2px 4px"></p>
   <div class="row" id="lenRow"><b>Part length</b><div class="seg" id="len"><button data-v="15">15 s</button><button data-v="20">20 s</button><button data-v="30">30 s</button></div></div>
   <div class="row"><span><b>File type</b><br><span class="small muted" id="extTxt"></span></span><div class="seg" id="ext"><button data-v="m4r">M4R</button><button data-v="m4a">M4A</button></div></div>
-  <button class="btn main" id="pick"></button><input type="file" id="file" multiple hidden>
+  <button class="btn main" id="pick"></button><button class="btn" id="pickDir" hidden>Add a whole folder of songs</button><input type="file" id="file" multiple hidden><input type="file" id="dir" webkitdirectory multiple hidden>
   <p class="small muted" id="drop" style="text-align:center;margin:8px 0 0" hidden>or drag files onto this page</p>
 </div>
 <div class="card" id="work" hidden>
   <div class="top"><b id="wT"></b><button class="pill" id="stop">Stop</button></div><div class="bar"><i id="wB"></i></div>
 </div>
-<button class="btn main" id="zip" hidden></button><p class="small muted" id="zipTxt" style="text-align:center;margin:8px 0 0" hidden></p>
+<div class="card" id="saveCard" hidden><button class="btn main" id="zip" style="margin-top:0"></button><p class="small muted" id="zipTxt" style="text-align:center;margin:8px 0 0"></p></div>
 <div class="card" id="list" hidden></div>
 <details class="card"><summary>Set one as your ringtone</summary>
   <p class="small"><b>iPhone, iOS 26 or later</b></p>
   <ol class="small"><li>Choose <b>M4A</b> above, make the parts, and tap <b>Save</b> on one → <b>Save to Files</b>.</li><li>Open it in Files → Share → <b>Use as Ringtone</b>. It has to be under 30 seconds.</li></ol>
   <p class="small"><b>Older iPhones, with a computer</b></p>
   <ol class="small"><li>Choose <b>M4R</b> and save the files on the computer.</li><li>Connect the iPhone with a cable and drag them into its Tones or device page in Apple Devices, iTunes or Finder.</li></ol></details>
-<p class="small muted" style="text-align:center">Your songs stay on this device. Nothing is uploaded.<br>Version 1 · uses <a href="LICENSE-ffmpeg.txt" style="color:inherit">FFmpeg</a></p>
+<p class="small muted" style="text-align:center">Your songs stay on this device. Nothing is uploaded.<br>Version 2 · uses <a href="LICENSE-ffmpeg.txt" style="color:inherit">FFmpeg</a></p>
 <audio id="au"></audio><div class="toast" id="toast"></div>
 <script>
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -73,7 +74,7 @@ function settings() {
   $('file').accept = 'audio/*,.mp3,.m4r,.m4a,.wav,.flac,.ogg,.aac,.opus';
   try { localStorage.setItem('rt-set', JSON.stringify(S)); } catch (e) {}
 }
-for (const k of ['mode', 'len', 'ext']) $(k).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; if (busy && k !== 'ext') return toast('Wait until this batch is done'); S[k] = k === 'len' ? Number(b.dataset.v) : b.dataset.v; settings(); if (k === 'ext') draw(); };
+for (const k of ['mode', 'len', 'ext']) $(k).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; if ((busy && k !== 'ext') || job) return toast(job ? 'Wait until everything is saved' : 'Wait until this batch is done'); S[k] = k === 'len' ? Number(b.dataset.v) : b.dataset.v; settings(); if (k === 'ext') draw(); };
 
 /* ---- songs ---- */
 let since = 0, sinceMB = 0, songs = [], nextId = 1, busy = false, W = null, wait = null;
@@ -81,8 +82,10 @@ function worker() { if (W) return W; W = new Worker('worker.js'); W.onmessage = 
 const ask = (job, on) => new Promise(ok => { const id = job.id; wait = d => { if (d.id !== undefined && d.id !== id) return; on && on(d); if (d.done || d.error || d.warm) { wait = null; ok(d); } }; worker().postMessage(job); });
 function add(files) {
   const l = [...files].filter(f => /^audio\//.test(f.type) || /\.(mp3|m4r|m4a|mp4|wav|flac|ogg|oga|opus|aac|wma|aiff?)$/i.test(f.name)); if (!l.length) return files.length && toast('No sound files found');
-  l.forEach(f => { const m = f.name.match(/^(.*?)(?:\.([a-z0-9]+))?$/i); songs.push({ id: nextId++, file: f, name: m[1] || 'song', ext: (m[2] || 'mp3').toLowerCase(), st: 'wait', parts: [], split: S.mode === 'convert' ? 0 : S.len }); });
-  draw(); go();
+  const used = new Set(songs.map(s => s.base.toLowerCase()));
+  l.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).forEach(f => { const m = f.name.match(/^(.*?)(?:\.([a-z0-9]+))?$/i), c = clean(m[1] || 'song'); let base = c; for (let i = 2; used.has(base.toLowerCase()); i++) base = c + ' (' + i + ')'; used.add(base.toLowerCase());   // two songs with one name are kept apart
+    songs.push({ id: nextId++, file: f, base, name: m[1] || 'song', ext: (m[2] || 'mp3').toLowerCase(), st: 'wait', parts: [], split: S.mode === 'convert' ? 0 : S.len }); });
+  saveLook.last = ''; draw(); go();
 }
 async function go() {
   if (busy) return; busy = true; let first = true, lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -94,39 +97,41 @@ async function go() {
       go.loaded = true;
       if (d.info) { s.total = d.info.parts; s.len = d.info.len; s.msg = ''; }
       if (d.buf) s.parts.push({ n: d.part, dur: d.dur, blob: new Blob([d.buf], { type: 'audio/mp4' }), crc: crc32(new Uint8Array(d.buf)) });
-      if (d.info || d.buf) { draw(s); progress(); }
+      if (d.info || d.buf) { draw(s); progress(); pump(); }
     });
     if (s.st !== 'run') continue;                                       // stopped or cleared meanwhile
     s.st = r.error ? 'bad' : 'ok'; s.msg = r.error || ''; s.file = null; draw(s); progress();
   }
-  busy = false; if (lock) lock.release().catch(() => {}); progress(); draw();
+  busy = false; if (lock) lock.release().catch(() => {}); progress(); draw(); pump();
 }
 function progress() {
   const left = songs.filter(s => s.st === 'wait' || s.st === 'run').length, n = songs.length, part = songs.filter(s => s.st === 'run').reduce((a, s) => a + (s.total ? s.parts.length / s.total : 0), 0);
   $('work').hidden = !busy || !left; $('wT').textContent = `Song ${Math.min(n, n - left + 1)} of ${n}`; $('wB').style.width = (n ? (n - left + part) / n * 100 : 0) + '%';
   $('clear').hidden = !n;
 }
-$('stop').onclick = () => { if (W) W.terminate(); W = null; go.loaded = false; songs.forEach(s => { if (s.st === 'wait' || s.st === 'run') { s.st = 'bad'; s.msg = 'Stopped'; } }); const w = wait; wait = null; busy = false; w && w({ error: 'Stopped' }); progress(); draw(); };
-$('clear').onclick = () => { if (busy) return toast('Tap Stop first'); stopPlay(); songs = []; draw(); progress(); };
+$('stop').onclick = () => { if (W) W.terminate(); W = null; go.loaded = false; songs.forEach(s => { if (s.st === 'wait' || s.st === 'run') { s.st = 'bad'; s.msg = 'Stopped'; } }); const w = wait; wait = null; busy = false; w && w({ error: 'Stopped' }); progress(); draw(); pump(); };
+$('clear').onclick = () => { if (busy || job) return toast(job ? 'Wait until everything is saved' : 'Tap Stop first'); stopPlay(); songs = []; saveLook.last = ''; draw(); progress(); };
 
 /* ---- list ---- */
-const partName = (s, p) => clean(s.name) + (p.n ? '_part' + p.n : '') + '.' + S.ext, clean = n => n.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '').trim().slice(0, 90) || 'song';
+const partName = (s, p) => s.base + (p.n ? '_part' + p.n : '') + '.' + S.ext, folderOf = p => p.n ? 'part ' + p.n : '', clean = n => n.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '').trim().slice(0, 90).replace(/[. ]+$/, '') || 'song';
 function songHtml(s) {
   const st = s.st === 'wait' ? 'Waiting' : s.st === 'run' ? s.msg || (s.total ? `${s.parts.length} of ${s.total}` : 'Reading…') : s.st === 'bad' ? s.msg : (s.split ? s.parts.length + (s.parts.length === 1 ? ' part' : ' parts') : 'Done') + ' · ' + mmss(s.len);
-  return `<div class="h"><span class="n">${esc(s.name)}</span><span class="st ${s.st === 'bad' ? 'bad' : ''}">${esc(st)}</span></div>` + (s.parts.length ? '<div class="parts">' + s.parts.map((p, i) => `<div class="part" data-p="${s.id}-${i}"><button class="play" data-play="${s.id}-${i}" aria-label="Play">▶ ${p.n ? mmss((p.n - 1) * s.split) : 'Whole song'}</button><button class="sv" data-save="${s.id}-${i}">Save</button></div>`).join('') + '</div>' : '');
+  const fold = songs.length > 3 && s.parts.length > 0, show = s.parts.length && (!fold || s.open);
+  return `<div class="h ${fold ? 'tap' : ''}" ${fold ? `data-open="${s.id}"` : ''}><span class="n">${esc(s.name)}</span><span class="st ${s.st === 'bad' ? 'bad' : ''}">${esc(st)}</span></div>` + (show ? '<div class="parts">' + s.parts.map((p, i) => `<div class="part" data-p="${s.id}-${i}"><button class="play" data-play="${s.id}-${i}" aria-label="Play">▶ ${p.n ? mmss((p.n - 1) * s.split) : 'Whole song'}</button><button class="sv" data-save="${s.id}-${i}">Save</button></div>`).join('') + '</div>' : '');
 }
 function draw(one) {
   $('list').hidden = !songs.length;
   const el = one && $('list').querySelector(`[data-s="${one.id}"]`);
-  if (el) el.innerHTML = songHtml(one); else $('list').innerHTML = songs.map(s => `<div class="song" data-s="${s.id}">${songHtml(s)}</div>`).join('');
+  if (el) { el.innerHTML = songHtml(one); el.classList.toggle('open', !!one.open); } else $('list').innerHTML = songs.map(s => `<div class="song ${s.open ? 'open' : ''}" data-s="${s.id}">${songHtml(s)}</div>`).join('');
   mark(); const n = songs.reduce((a, s) => a + s.parts.length, 0);
-  $('zip').hidden = $('zipTxt').hidden = busy || n < 2; $('zip').textContent = `Save all ${n.toLocaleString('en')} files (ZIP)`; $('zipTxt').textContent = songs.some(s => s.split && s.parts.length > 1) ? 'Inside: a folder for each part number, like “part 1”.' : '';
+saveLook(n);
 }
 let playing = ''; const au = $('au'); let auUrl = '';
 const get = k => { const [a, b] = k.split('-').map(Number), s = songs.find(x => x.id === a); return s && s.parts[b] && { s, p: s.parts[b] }; };
 function mark() { document.querySelectorAll('.part').forEach(e => { const on = e.dataset.p === playing; e.classList.toggle('on', on); const b = e.firstElementChild; b.textContent = (on ? '❚❚ ' : '▶ ') + b.textContent.slice(b.textContent.indexOf(' ') + 1); }); }
 function stopPlay() { au.pause(); playing = ''; mark(); } au.onended = stopPlay;
 $('list').onclick = e => {
+  const o = e.target.closest('[data-open]'); if (o) { const s = songs.find(x => x.id === Number(o.dataset.open)); s.open = !s.open; return draw(s); }
   const a = e.target.closest('[data-play]'), b = e.target.closest('[data-save]');
   if (a) { const k = a.dataset.play; if (playing === k) return stopPlay(); const g = get(k); if (auUrl) URL.revokeObjectURL(auUrl); au.src = auUrl = URL.createObjectURL(g.p.blob); playing = k; mark(); au.play().catch(() => { stopPlay(); toast('Could not play this part'); }); }
   if (b) { const g = get(b.dataset.save); save(new File([g.p.blob], partName(g.s, g.p), { type: S.ext === 'm4a' ? 'audio/mp4' : 'audio/x-m4r' })); }
@@ -138,9 +143,45 @@ async function save(f) {
   if (PHONE && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   download(f); toast('Saved to Downloads');
 }
-$('zip').onclick = () => {
-  const names = new Set(), all = []; const many = songs.some(s => s.split && s.parts.length > 1);
-  songs.forEach(s => s.parts.forEach(p => { const b = partName(s, p), dir = many && p.n ? 'part ' + p.n + '/' : ''; let n = dir + b; for (let i = 2; names.has(n.toLowerCase()); i++) n = dir + b.replace(/(\.\w+)$/, ` (${i})$1`); names.add(n.toLowerCase()); all.push({ name: n, blob: p.blob, size: p.blob.size, crc: p.crc }); }));
+/* One button for everything. In Chrome and Edge on a computer it asks for a folder once and writes "part 1", "part 2", ...
+   into it: the first piece of every song together, then the second, and so on. It may be pressed while songs are still
+   being made; the rest is written as it gets ready. Other browsers get one ZIP with the same folders inside. */
+const CANDIR = !PHONE && !!window.showDirectoryPicker, nn = n => n.toLocaleString('en');
+let job = null;                                                        // { root, dirs, done, failed, chain }
+const pending = () => songs.flatMap(s => s.parts.map(p => ({ s, p }))).filter(x => !job.seen.has(x.p));
+function saveLook(n) {
+  $('saveCard').hidden = !n; const z = $('zip'), split = songs.some(s => s.split);
+  if (job) { z.disabled = true; z.textContent = `Saving… ${nn(job.done)} of ${busy ? 'the files so far' : nn(n)}`; $('zipTxt').textContent = `Into the folder “${job.root.name}”. Keep this page open.`; return; }
+  z.disabled = !CANDIR && busy; z.textContent = CANDIR ? (busy ? 'Save all into folders' : `Save all ${nn(n)} files into folders`) : busy ? 'Save all: ready when the songs are done' : `Save all ${nn(n)} files (ZIP)`;
+  if (!split && CANDIR) z.textContent = busy ? 'Save all' : `Save all ${nn(n)} files`;
+  $('zipTxt').textContent = saveLook.last || (split ? 'Folder “part 1” gets the first piece of every song, “part 2” the second, and so on.' : 'All songs go into one folder.') + (CANDIR && busy ? ' You can press it now; the rest is added as it gets ready.' : '');
+}
+function pump() {                                                       // writes whatever is ready, one after another
+  if (!job || job.running) return; const j = job; j.running = true;
+  (async () => {
+    for (let l; job === j && (l = pending()).length;) for (const { s, p } of l) {
+      if (job !== j) return; j.seen.add(p); const d = folderOf(p);
+      try {
+        if (!j.dirs[d]) j.dirs[d] = d ? await j.root.getDirectoryHandle(d, { create: true }) : j.root;
+        const h = await j.dirs[d].getFileHandle(partName(s, p), { create: true }), w = await h.createWritable(); await w.write(p.blob); await w.close(); j.done++;
+      } catch (e) { j.failed++; j.why = e.name === 'QuotaExceededError' ? 'The disk is full.' : e.name === 'NotAllowedError' ? 'The browser may not write there any more.' : ''; if (j.why) { j.stop = true; break; } }
+      if (j.done % 5 === 0) saveLook(count());
+    }
+    j.running = false; if (job !== j) return;
+    if (!j.stop && (busy || pending().length)) return saveLook(count());   // more to come: go() calls pump again
+    const k = Object.keys(j.dirs).filter(Boolean).length; job = null; const miss = count() - j.done;
+    saveLook.last = `✓ ${nn(j.done)} files saved in “${j.root.name}”` + (k ? `, in ${k} ${k === 1 ? 'folder' : 'folders'}` : '') + '.' + (miss > 0 ? ` ${nn(miss)} not saved. ${j.why || ''} Press the button to try again.` : ''); saveLook(count()); toast(miss > 0 ? 'Some files were not saved' : 'All saved');
+  })();
+}
+const count = () => songs.reduce((a, s) => a + s.parts.length, 0);
+$('zip').onclick = async () => {
+  if (job) return;
+  if (CANDIR) {
+    let root; try { root = await showDirectoryPicker({ id: 'ringtones', mode: 'readwrite', startIn: 'music' }); }
+    catch (e) { if (e.name !== 'AbortError') toast('That folder cannot be used. Make a new folder and choose it.'); return; }
+    saveLook.last = ''; job = { root, dirs: {}, seen: new Set(), done: 0, failed: 0 }; saveLook(count()); return pump();
+  }
+  const all = songs.flatMap(s => s.parts.map(p => ({ name: (p.n ? folderOf(p) + '/' : '') + partName(s, p), blob: p.blob, size: p.blob.size, crc: p.crc })));
   all.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })); save(new File([zipBlob(all)], 'ringtones_' + S.ext + '.zip', { type: 'application/zip' }));
 };
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -154,8 +195,9 @@ function zipBlob(files) {      // plain ZIP without compression: sound files do 
   return new Blob([...out, ...dir, e], { type: 'application/zip' });
 }
 $('pick').onclick = () => $('file').click(); $('file').onchange = () => { add($('file').files); $('file').value = ''; };
-$('drop').hidden = PHONE; addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) add(e.dataTransfer.files); });
-addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+$('pickDir').onclick = () => $('dir').click(); $('dir').onchange = () => { add($('dir').files); $('dir').value = ''; };
+$('drop').hidden = $('pickDir').hidden = PHONE; addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) add(e.dataTransfer.files); });
+addEventListener('beforeunload', e => { if (busy || job) e.preventDefault(); });
 settings();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
